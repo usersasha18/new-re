@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Проекты ребят</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 16px;
+      background: #e9e9e9;
+      color: #e8e8e8;
+      font: 16px/1.5 "Courier New", monospace;
+    }
+    main {
+      width: min(720px, 100%);
+      margin: 0 auto;
+      padding: 24px;
+      background: #171717;
+      border: 1px solid #444;
+      border-radius: 6px;
+      box-shadow: 0 8px 24px #0002;
+    }
+    h1 { margin: 0 0 18px; font-size: 21px; font-weight: normal; }
+    pre { margin: 0 0 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    button, input {
+      border: 1px solid #777;
+      border-radius: 3px;
+      padding: 8px 10px;
+      color: #eee;
+      background: #252525;
+      font: inherit;
+    }
+    button { cursor: pointer; }
+    button:hover { background: #383838; }
+    button:disabled { cursor: default; opacity: .6; }
+    input { width: min(230px, 100%); }
+    input:focus { outline: 1px solid #bbb; }
+    .line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+    .output { min-height: 24px; margin-top: 12px; color: #bdbdbd; white-space: pre-wrap; }
+    .choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    [hidden] { display: none !important; }
+    @media (max-width: 480px) { main { padding: 18px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Программа</h1>
+    <pre id="menu">Выберите функцию:
+1. start_time — Альберт
+2. quest_test — Сема
+3. tasks — Руслан
+4. notes — Ваня</pre>
+    <div class="choices" id="function-choices">
+      <button type="button" data-function="timer">1</button>
+      <button type="button" data-function="quiz">2</button>
+      <button type="button" data-function="tasks">3</button>
+      <button type="button" data-function="notes">4</button>
+    </div>
+
+    <section id="timer" hidden>
+      <pre>Время на обучение
+Прошло секунд: <span id="timer-value">0</span> / 1500</pre>
+      <div class="choices">
+        <button id="start-timer" type="button">Старт</button>
+        <button id="reset-timer" type="button">Сброс</button>
+        <button class="back" type="button">Назад</button>
+      </div>
+      <div class="output" id="timer-output" aria-live="polite"></div>
+    </section>
+
+    <section id="quiz" hidden>
+      <pre id="question">2+2</pre>
+      <form id="answer-form" class="line">
+        <label for="answer">введите ответ:</label>
+        <input id="answer" type="text" inputmode="decimal" autocomplete="off" required>
+        <button type="submit">Ввод</button>
+      </form>
+      <div class="output" id="quiz-output" aria-live="polite"></div>
+      <div class="choices">
+        <button class="back" type="button">Назад</button>
+        <button id="restart-quiz" type="button" hidden>Начать заново</button>
+      </div>
+    </section>
+
+    <section id="tasks" hidden>
+      <pre id="task-prompt">Введите номер задания (1-5):</pre>
+      <form id="task-number-form" class="line">
+        <label for="task-number">Ваш выбор:</label>
+        <input id="task-number" type="text" inputmode="numeric" autocomplete="off" required>
+        <button type="submit">Ввод</button>
+      </form>
+      <pre id="task-question" hidden></pre>
+      <form id="task-answer-form" class="line" hidden>
+        <label for="task-answer">Введите ваш ответ:</label>
+        <input id="task-answer" type="text" autocomplete="off" required>
+        <button type="submit">Ввод</button>
+      </form>
+      <div class="output" id="task-output" aria-live="polite"></div>
+      <div class="choices">
+        <button class="back" type="button">Назад</button>
+      </div>
+    </section>
+
+    <section id="notes" hidden>
+      <pre>notes = []
+
+Выберите действие:
+1. Показать заметки
+2. Добавить заметку
+3. Удалить заметку
+4. Выход</pre>
+      <div class="choices" id="notes-menu">
+        <button type="button" data-note-action="show">1</button>
+        <button type="button" data-note-action="add">2</button>
+        <button type="button" data-note-action="delete">3</button>
+        <button type="button" data-note-action="exit">4</button>
+      </div>
+      <pre id="notes-list" class="output" aria-live="polite"></pre>
+      <form id="add-note-form" class="line" hidden>
+        <label for="new-note">Введите заметку:</label>
+        <input id="new-note" type="text" autocomplete="off" required>
+        <button type="submit">Добавить</button>
+      </form>
+      <form id="delete-note-form" class="line" hidden>
+        <label for="delete-note-number">Номер заметки:</label>
+        <input id="delete-note-number" type="text" inputmode="numeric" autocomplete="off" required>
+        <button type="submit">Удалить</button>
+      </form>
+      <div class="output" id="notes-output" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script>
+    const menu = document.getElementById('menu');
+    const functionChoices = document.getElementById('function-choices');
+    const sections = ['timer', 'quiz', 'tasks', 'notes'].map((id) => document.getElementById(id));
+
+    function showMenu() {
+      menu.hidden = false;
+      functionChoices.hidden = false;
+      sections.forEach((section) => { section.hidden = true; });
+    }
+
+    document.querySelectorAll('[data-function]').forEach((button) => {
+      button.addEventListener('click', () => {
+        menu.hidden = true;
+        functionChoices.hidden = true;
+        sections.forEach((section) => { section.hidden = section.id !== button.dataset.function; });
+      });
+    });
+    document.querySelectorAll('.back').forEach((button) => button.addEventListener('click', showMenu));
+
+    // start_time — таймер на 1500 секунд.
+    let seconds = 0;
+    let timerId = null;
+    const timerValue = document.getElementById('timer-value');
+    const timerOutput = document.getElementById('timer-output');
+    const startTimer = document.getElementById('start-timer');
+
+    startTimer.addEventListener('click', () => {
+      if (timerId !== null) return;
+      if (seconds >= 1500) seconds = 0;
+      timerOutput.textContent = '';
+      startTimer.disabled = true;
+      timerId = setInterval(() => {
+        seconds += 1;
+        timerValue.textContent = seconds;
+        if (seconds >= 1500) {
+          clearInterval(timerId);
+          timerId = null;
+          startTimer.disabled = false;
+          timerOutput.textContent = `Время на обучение завершено: ${seconds} секунд.`;
+        }
+      }, 1000);
+    });
+
+    document.getElementById('reset-timer').addEventListener('click', () => {
+      if (timerId !== null) clearInterval(timerId);
+      timerId = null;
+      seconds = 0;
+      timerValue.textContent = '0';
+      startTimer.disabled = false;
+      timerOutput.textContent = '';
+    });
+
+    // quest_test — вопросы из исходной функции.
+    const questions = [
+      { text: '2+2', answer: 4 },
+      { text: '3+3', answer: 6 },
+      { text: '14,25+14,25', answer: 28.5 },
+      { text: '8+8', answer: 16 },
+      { text: '5+5', answer: 10 }
+    ];
+    let questionIndex = 0;
+    const question = document.getElementById('question');
+    const answerInput = document.getElementById('answer');
+    const answerForm = document.getElementById('answer-form');
+    const quizOutput = document.getElementById('quiz-output');
+    const restartQuiz = document.getElementById('restart-quiz');
+
+    answerForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const answer = Number(answerInput.value.trim().replace(',', '.'));
+      const correct = answer === questions[questionIndex].answer;
+      quizOutput.textContent = correct ? 'ответ правильный' : 'ответ неверный';
+      questionIndex += 1;
+
+      if (questionIndex === questions.length) {
+        answerForm.hidden = true;
+        question.textContent = 'Вопросы закончились';
+        restartQuiz.hidden = false;
+        return;
+      }
+
+      setTimeout(() => {
+        question.textContent = questions[questionIndex].text;
+        answerInput.value = '';
+        answerInput.focus();
+      }, 500);
+    });
+
+    restartQuiz.addEventListener('click', () => {
+      questionIndex = 0;
+      question.textContent = questions[0].text;
+      answerInput.value = '';
+      answerForm.hidden = false;
+      restartQuiz.hidden = true;
+      quizOutput.textContent = '';
+      answerInput.focus();
+    });
+
+    // tasks — задания и проверка ответов из присланной функции.
+    const taskData = {
+      '1': ['3(x - 4) + 5 = 2x + 1', '8'],
+      '2': ['x^4 - 13x^2 + 36 = 0 (корни через точку с запятой, например: -1;8;9;-4)', '-3;-2;2;3'],
+      '3': ['4,25 * 1,6', '6,8'],
+      '4': ['23456 - 6332', '17124'],
+      '5': ['3(2x - 5) - 4(x + 1) = 2(3 - x) + 7', '8']
+    };
+    const taskNumberForm = document.getElementById('task-number-form');
+    const taskNumber = document.getElementById('task-number');
+    const taskQuestion = document.getElementById('task-question');
+    const taskAnswerForm = document.getElementById('task-answer-form');
+    const taskAnswer = document.getElementById('task-answer');
+    const taskOutput = document.getElementById('task-output');
+    let currentTask = null;
+
+    taskNumberForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const selected = taskNumber.value.trim();
+      if (!Object.hasOwn(taskData, selected)) {
+        taskOutput.textContent = 'Такого задания нет, выбери от 1 до 5!';
+        taskNumber.select();
+        return;
+      }
+      currentTask = selected;
+      taskQuestion.textContent = taskData[selected][0];
+      taskQuestion.hidden = false;
+      taskAnswerForm.hidden = false;
+      taskNumberForm.hidden = true;
+      taskOutput.textContent = '';
+      taskAnswer.value = '';
+      taskAnswer.focus();
+    });
+
+    taskAnswerForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const answer = taskAnswer.value.replace(/\s/g, '');
+      const correct = taskData[currentTask][1];
+      if (answer === correct) {
+        taskOutput.textContent = 'Ответ верный!\n\nВведите номер задания (1-5), чтобы продолжить.';
+        taskAnswerForm.hidden = true;
+        taskQuestion.hidden = true;
+        taskNumberForm.hidden = false;
+        taskNumber.value = '';
+        currentTask = null;
+        taskNumber.focus();
+      } else {
+        taskOutput.textContent = 'Неверно. Попробуй ещё раз.';
+        taskAnswer.value = '';
+        taskAnswer.focus();
+      }
+    });
+    // notes — простой список заметок в памяти страницы.
+    const notes = [];
+    const notesList = document.getElementById('notes-list');
+    const notesOutput = document.getElementById('notes-output');
+    const addNoteForm = document.getElementById('add-note-form');
+    const newNoteInput = document.getElementById('new-note');
+    const deleteNoteForm = document.getElementById('delete-note-form');
+    const deleteNoteNumber = document.getElementById('delete-note-number');
+
+    function renderNotes() {
+      notesList.textContent = notes.length
+        ? notes.map((note, index) => `${index + 1}. ${note}`).join('\n')
+        : 'Заметок пока нет.';
+    }
+
+    function hideNoteForms() {
+      addNoteForm.hidden = true;
+      deleteNoteForm.hidden = true;
+    }
+
+    document.querySelectorAll('[data-note-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        notesOutput.textContent = '';
+        hideNoteForms();
+        const action = button.dataset.noteAction;
+        if (action === 'show') {
+          renderNotes();
+        } else if (action === 'add') {
+          notesList.textContent = '';
+          addNoteForm.hidden = false;
+          newNoteInput.value = '';
+          newNoteInput.focus();
+        } else if (action === 'delete') {
+          renderNotes();
+          if (notes.length) {
+            deleteNoteForm.hidden = false;
+            deleteNoteNumber.value = '';
+            deleteNoteNumber.focus();
+          }
+        } else if (action === 'exit') {
+          hideNoteForms();
+          notesList.textContent = '';
+          showMenu();
+        }
+      });
+    });
+
+    addNoteForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const note = newNoteInput.value.trim();
+      if (!note) return;
+      notes.push(note);
+      addNoteForm.hidden = true;
+      renderNotes();
+      notesOutput.textContent = 'Заметка добавлена.';
+    });
+
+    deleteNoteForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const index = Number(deleteNoteNumber.value.trim()) - 1;
+      if (!Number.isInteger(index) || index < 0 || index >= notes.length) {
+        notesOutput.textContent = 'Такой заметки нет. Введите номер из списка.';
+        deleteNoteNumber.select();
+        return;
+      }
+      notes.splice(index, 1);
+      deleteNoteForm.hidden = true;
+      renderNotes();
+      notesOutput.textContent = 'Заметка удалена.';
+    });
+
+  </script>
+</body>
+</html>
